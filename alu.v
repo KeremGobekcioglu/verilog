@@ -32,3 +32,12 @@ module alu (
         endcase
     end
 endmodule
+
+/**
+
+alu has 4 inputs and 4 outputs :
+
+inputs are a and b two 32 bit number , 5 bit shift amount and 5 bit selection of operations..
+
+outputs are 1 bit zero , 1 bit less than signed , 1 bit less than unsigned and 32 bit result.
+*/

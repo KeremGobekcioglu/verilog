@@ -19,3 +19,25 @@ module dmem (
     assign rd = (mem_read) ? ram[addr[11:2]] : 32'b0;
 
 endmodule
+
+
+
+// there are 32 registers with 32 bytes. 
+
+/*
+
+module dmem(
+input wire clk,
+input wire mem_write,
+input wire mem_read,
+input wire [31:0] addr,
+input wire [31:0] data_to_write,
+output wire [31:0] data_read
+reg [31:0] ram [0:1023];
+always @(posedge clk) begin
+    if(mem_write)
+        ram[addr[11:2]] <= wd;
+    end
+    assign rd = if(mem_read) ram[addr[11:2]] else 32'b0;
+endmodule
+ram(addr[11:2]) <= wd*/

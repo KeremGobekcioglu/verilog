@@ -34,3 +34,9 @@ module alu_control (
         endcase
     end
 endmodule
+
+/**
+we have two inputs and one output:
+inputs are alu op 4 bit and funct 6 bit.  outputs are alu selection 5 bit.
+
+*/
