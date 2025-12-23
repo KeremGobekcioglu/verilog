@@ -33,3 +33,15 @@ module subtractor_32bit(
     );
 
 endmodule
+
+
+module substract32(
+    input wire [31:0] a,
+    input wire [31:0] b,
+    output wire [31:0] diff,
+    output wire borrow
+);
+
+assign {borrow_out, difference} = a - b;
+
+endmodule

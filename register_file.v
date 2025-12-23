@@ -36,3 +36,36 @@ module register_file(
     assign read_data2 = regs[read_reg2];
 
 endmodule
+
+module register(
+input wire click,
+input wire reset,
+input wire reg_wrt,
+input wire [4:0] rs,
+input wire [4:0] rt,
+input wire [4:0] rd_rt,
+input wire [31:0] write_data,
+output wire [31:0] read_data1,
+output wire [31:0] read_data2
+);
+
+reg [31:0] regs [31:0];
+
+integer i;
+always @(posedge click) begin
+    if(reset) begin
+        for(i = 0; i<32; i=i+1) begin
+        regs[i] <= 32'b0;
+    end
+    end
+    else begin
+        if(reg_wrt && (rd_rt != (5'd0))) begin
+            regs[rd_rt] <= write_data;
+    end
+    regs[0] = 32'b0;
+    end
+end
+
+assign read_data1 = regs[rs];
+assign read_data2 = regs[rt];
+endmodule

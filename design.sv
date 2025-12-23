@@ -367,6 +367,22 @@ module mux2to1_5bit(
     mux2to1_1bit m4(input0[4], input1[4], select, out[4]);
 endmodule
 
+// mux2to1_6bit.v
+module mux2to1_6bit(
+    input  wire [5:0] input0,  // funct
+    input  wire [5:0] input1,  // opcode
+    input  wire       select,  // 1 when alu_op == 11
+    output wire [5:0] out
+);
+    // Instantiate 6 1-bit muxes
+    mux2to1_1bit m0(.in0(input0[0]), .in1(input1[0]), .sel(select), .out(out[0]));
+    mux2to1_1bit m1(.in0(input0[1]), .in1(input1[1]), .sel(select), .out(out[1]));
+    mux2to1_1bit m2(.in0(input0[2]), .in1(input1[2]), .sel(select), .out(out[2]));
+    mux2to1_1bit m3(.in0(input0[3]), .in1(input1[3]), .sel(select), .out(out[3]));
+    mux2to1_1bit m4(.in0(input0[4]), .in1(input1[4]), .sel(select), .out(out[4]));
+    mux2to1_1bit m5(.in0(input0[5]), .in1(input1[5]), .sel(select), .out(out[5]));
+endmodule
+
 // mux2to1_32bit.v
 module mux2to1_32bit(
     input  wire [31:0] input0,   // register data
@@ -557,15 +573,15 @@ module register_file(
 endmodule
 
 // alu_control.v - Structural implementation
-// Generates ALU control from alu_op and funct
+// Generates ALU control from alu_op and funct/opcode field
+// PDF-compliant: uses funct for both R-type (actual funct) and I-type (opcode bits [5:0])
 module alu_control(
     input  wire [1:0] alu_op,
-    input  wire [5:0] funct,       // R-type funct field or opcode for I-type
-    input  wire [5:0] opcode,      // Need opcode to differentiate ANDI/ORI/XORI
+    input  wire [5:0] funct,       // For R-type: actual funct field
+                                   // For I-type: opcode field (instruction[5:0])
     output wire [3:0] alu_control  // to ALU
 );
     wire [5:0] n_funct;
-    wire [5:0] n_opcode;
     
     // Invert funct bits
     not (n_funct[0], funct[0]);
@@ -574,14 +590,6 @@ module alu_control(
     not (n_funct[3], funct[3]);
     not (n_funct[4], funct[4]);
     not (n_funct[5], funct[5]);
-    
-    // Invert opcode bits
-    not (n_opcode[0], opcode[0]);
-    not (n_opcode[1], opcode[1]);
-    not (n_opcode[2], opcode[2]);
-    not (n_opcode[3], opcode[3]);
-    not (n_opcode[4], opcode[4]);
-    not (n_opcode[5], opcode[5]);
     
     // Decode alu_op
     wire is_00, is_01, is_10, is_11;
@@ -727,31 +735,31 @@ module alu_control(
     or (temp4[3], temp1[3], temp2[3]);
     or (ctrl_10[3], temp4[3], temp3[3]);
     
-    // For alu_op = 11 (ANDI/ORI/XORI): decode opcode
+    // For alu_op = 11 (ANDI/ORI/XORI): decode funct as opcode field
     wire [3:0] ctrl_11;
     wire is_andi_op, is_ori_op, is_xori_op;
     
-    // ANDI: 001100
+    // ANDI: 001100 (opcode 12)
     wire andi_o0, andi_o1, andi_o2, andi_o3;
-    and (andi_o0, n_opcode[5], n_opcode[4]);
-    and (andi_o1, opcode[3], opcode[2]);
-    and (andi_o2, n_opcode[1], n_opcode[0]);
+    and (andi_o0, n_funct[5], n_funct[4]);
+    and (andi_o1, funct[3], funct[2]);
+    and (andi_o2, n_funct[1], n_funct[0]);
     and (andi_o3, andi_o0, andi_o1);
     and (is_andi_op, andi_o3, andi_o2);
     
-    // ORI: 001101
+    // ORI: 001101 (opcode 13)
     wire ori_o0, ori_o1, ori_o2, ori_o3;
-    and (ori_o0, n_opcode[5], n_opcode[4]);
-    and (ori_o1, opcode[3], opcode[2]);
-    and (ori_o2, n_opcode[1], opcode[0]);
+    and (ori_o0, n_funct[5], n_funct[4]);
+    and (ori_o1, funct[3], funct[2]);
+    and (ori_o2, n_funct[1], funct[0]);
     and (ori_o3, ori_o0, ori_o1);
     and (is_ori_op, ori_o3, ori_o2);
     
-    // XORI: 001110
+    // XORI: 001110 (opcode 14)
     wire xori_o0, xori_o1, xori_o2, xori_o3;
-    and (xori_o0, n_opcode[5], n_opcode[4]);
-    and (xori_o1, opcode[3], opcode[2]);
-    and (xori_o2, opcode[1], n_opcode[0]);
+    and (xori_o0, n_funct[5], n_funct[4]);
+    and (xori_o1, funct[3], funct[2]);
+    and (xori_o2, funct[1], n_funct[0]);
     and (xori_o3, xori_o0, xori_o1);
     and (is_xori_op, xori_o3, xori_o2);
     
@@ -1090,11 +1098,26 @@ module mips_single_cycle_datapath(
         .out    (alu_b_input)
     );
 
-    // ALU CONTROL (now with opcode input for ANDI/ORI/XORI differentiation)
+    // Detect ALUOp == 11 (bitwise I-type instructions: ANDI/ORI/XORI)
+    // is_itype_bitwise = alu_op[1] AND alu_op[0]
+    wire is_itype_bitwise;
+    and (is_itype_bitwise, alu_op[1], alu_op[0]);
+
+    // MUX to select between funct and opcode for ALU control input
+    // When alu_op == 11: use opcode (input1)
+    // Otherwise: use funct (input0)
+    wire [5:0] alu_control_input;
+    mux2to1_6bit mux_alu_funct(
+        .input0 (funct),              // Use funct for R-type (alu_op = 10)
+        .input1 (opcode),             // Use opcode for I-type bitwise (alu_op = 11)
+        .select (is_itype_bitwise),   // Select based on alu_op == 11
+        .out    (alu_control_input)
+    );
+
+    // ALU CONTROL
     alu_control ALUCTL(
         .alu_op      (alu_op),
-        .funct       (funct),
-        .opcode      (opcode),
+        .funct       (alu_control_input),  // Either funct or opcode, selected structurally
         .alu_control (alu_ctrl)
     );
 

@@ -76,11 +76,26 @@ module mips_single_cycle_datapath(
         .out    (alu_b_input)
     );
 
-    // ALU CONTROL (now with opcode input for ANDI/ORI/XORI differentiation)
+    // Detect ALUOp == 11 (bitwise I-type instructions: ANDI/ORI/XORI)
+    // is_itype_bitwise = alu_op[1] AND alu_op[0]
+    wire is_itype_bitwise;
+    and (is_itype_bitwise, alu_op[1], alu_op[0]);
+
+    // MUX to select between funct and opcode for ALU control input
+    // When alu_op == 11: use opcode (input1)
+    // Otherwise: use funct (input0)
+    wire [5:0] alu_control_input;
+    mux2to1_6bit mux_alu_funct(
+        .input0 (funct),              // Use funct for R-type (alu_op = 10)
+        .input1 (opcode),             // Use opcode for I-type bitwise (alu_op = 11)
+        .select (is_itype_bitwise),   // Select based on alu_op == 11
+        .out    (alu_control_input)
+    );
+
+    // ALU CONTROL
     alu_control ALUCTL(
         .alu_op      (alu_op),
-        .funct       (funct),
-        .opcode      (opcode),
+        .funct       (alu_control_input),  // Either funct or opcode, selected structurally
         .alu_control (alu_ctrl)
     );
 
